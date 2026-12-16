@@ -4,6 +4,7 @@ import { Simulate } from "react-dom/test-utils";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "@mui/material";
 import { LANGUAGES } from "../constants/constants";
+import { STARTER_TEMPLATES } from "../constants/starterTemplates";
 import theme from "../theme";
 import EditorComponent from "./EditorComponent";
 
@@ -176,6 +177,85 @@ describe("language configuration for file import and export", () => {
     expectMetadata(LANGUAGES[index]);
     expect(mockEditorProps.value).toBe(LANGUAGES[index].HELLO_WORLD);
     expectExport(LANGUAGES[index].EXTENSION, LANGUAGES[index].HELLO_WORLD);
+  });
+
+  const openTemplates = () => {
+    const button = container.querySelector("#starter-templates-button");
+    jest.spyOn(button, "getBoundingClientRect").mockReturnValue({
+      x: 10, y: 10, width: 90, height: 35, left: 10, right: 100, top: 10, bottom: 45,
+    });
+    act(() => button.click());
+  };
+
+  test.each([0, 1, 2, 3])("loads, saves, and submits a starter for the current language %s", async (index) => {
+    const language = LANGUAGES[index];
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
+    act(() => mockLanguageProps.handleLanguageChange(null, language));
+    expect(mockEditorProps.value).toBe(language.HELLO_WORLD);
+
+    const templates = STARTER_TEMPLATES.filter(item => item.language === language.ID);
+    openTemplates();
+    const items = Array.from(document.querySelectorAll("[role='menuitem']"));
+    expect(items.map(item => item.textContent)).toEqual(templates.map(item => item.title));
+    expect(items).toHaveLength(3);
+    act(() => items[0].click());
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect(mockEditorProps.value).toBe(templates[0].code);
+    expectMetadata(language);
+    act(() => jest.advanceTimersByTime(600));
+    expect(localStorage.getItem(`code-${language.DEFAULT_LANGUAGE}`)).toBe(templates[0].code);
+
+    const oldFetch = global.fetch;
+    global.fetch = jest.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ token: "template-run" }) })
+      .mockResolvedValueOnce({ json: async () => ({ status: { id: 3 }, stdout: btoa("1\n2\n3\n4\n5\n") }) });
+    try {
+      const editor = { getValue: () => mockEditorProps.value, addCommand: jest.fn() };
+      act(() => mockEditorProps.onMount(editor, { KeyMod: { CtrlCmd: 1 }, KeyCode: { Enter: 2 } }));
+      const run = Array.from(container.querySelectorAll("button"))
+        .find(button => button.textContent.includes(`Run ${language.NAME}`));
+      await act(async () => run.click());
+      const payload = JSON.parse(global.fetch.mock.calls[0][1].body);
+      expect(payload.language_id).toBe(language.ID);
+      expect(Buffer.from(payload.source_code, "base64").toString("utf8")).toBe(templates[0].code);
+      expect(Array.from(container.querySelectorAll(".output-line")).map(line => line.textContent))
+        .toEqual(["1", "2", "3", "4", "5", ""]);
+    } finally {
+      global.fetch = oldFetch;
+    }
+  });
+
+  test("keeps edits made before autosave unless replacement is confirmed", () => {
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
+    const original = "console.log('my work')";
+    act(() => mockEditorProps.onChange(original));
+
+    openTemplates();
+    act(() => document.querySelector("[role='menuitem']").click());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(mockEditorProps.value).toBe(original);
+
+    confirm.mockReturnValue(true);
+    openTemplates();
+    act(() => document.querySelector("[role='menuitem']").click());
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(mockEditorProps.value).toBe(STARTER_TEMPLATES[0].code);
+  });
+
+  test("preserves another language's saved code after loading a template following an import", () => {
+    localStorage.setItem("code-javascript", "saved js");
+    chooseFile("example.py");
+    act(() => reader.onload({ target: { result: "print('imported')" } }));
+    jest.spyOn(window, "confirm").mockReturnValue(true);
+
+    const pythonTemplate = STARTER_TEMPLATES.find(item => item.language === LANGUAGES[1].ID);
+    openTemplates();
+    act(() => document.querySelector("[role='menuitem']").click());
+    act(() => jest.advanceTimersByTime(600));
+
+    expect(localStorage.getItem("code-python")).toBe(pythonTemplate.code);
+    expect(localStorage.getItem("code-javascript")).toBe("saved js");
   });
 
   test("keeps the existing Judge0 IDs and configured extensions", () => {

@@ -5,6 +5,8 @@ import {
   Button,
   CircularProgress,
   FormControlLabel,
+  Menu,
+  MenuItem,
   Slider,
   styled,
   Switch,
@@ -32,6 +34,7 @@ import {
   rapidApiHost,
   rapidApiKey,
 } from "../constants/constants";
+import { STARTER_TEMPLATES } from "../constants/starterTemplates";
 import { useAuth } from "../context/AuthContext";
 import Footer from "../components/Footer";
 
@@ -117,6 +120,7 @@ function EditorComponent() {
     EDITOR_THEMES[1]
   );
   const [loading, setLoading] = useState(false);
+  const [templateMenuAnchor, setTemplateMenuAnchor] = useState(null);
   const { enqueueSnackbar } = useSnackbar();
   const editorRef = useRef(null);
   const monacoRef = useRef(null);
@@ -439,6 +443,26 @@ function EditorComponent() {
     setCode(code ? code : value.HELLO_WORLD);
   }
 
+  const templates = STARTER_TEMPLATES.filter(
+    (template) => template.language === languageDetails.ID
+  );
+
+  const loadTemplate = (template) => {
+    setTemplateMenuAnchor(null);
+    if (isImporting || code === template.code) return;
+
+    const replacesCustomCode = code !== null && code !== languageDetails.HELLO_WORLD;
+    if (replacesCustomCode &&
+        !window.confirm("Replace your current code with this starter template?")) {
+      return;
+    }
+
+    // Loading a template resumes the normal autosave path after an import.
+    isImportingRef.current = false;
+    setCode(template.code);
+    setOutput([]);
+  };
+
   const handleSignOut = async () => {
     try {
       await logOut();
@@ -642,6 +666,38 @@ function EditorComponent() {
               defaultLanguage={languageDetails}
             />
           </div>
+
+          {templates.length > 0 && (
+            <div style={styles.languageDropdown}>
+              <Button
+                id="starter-templates-button"
+                aria-haspopup="menu"
+                aria-controls={templateMenuAnchor ? "starter-templates-menu" : undefined}
+                aria-expanded={templateMenuAnchor ? "true" : undefined}
+                onClick={(event) => setTemplateMenuAnchor(event.currentTarget)}
+                disabled={isImporting || code === null}
+                size="small"
+                color="inherit"
+                variant="outlined"
+              >
+                Templates
+              </Button>
+              <Menu
+                anchorEl={templateMenuAnchor}
+                open={Boolean(templateMenuAnchor)}
+                onClose={() => setTemplateMenuAnchor(null)}
+                slotProps={{
+                  list: { id: "starter-templates-menu", "aria-labelledby": "starter-templates-button" },
+                }}
+              >
+                {templates.map((template) => (
+                  <MenuItem key={template.id} onClick={() => loadTemplate(template)}>
+                    {template.title}
+                  </MenuItem>
+                ))}
+              </Menu>
+            </div>
+          )}
 
           {/* Editor Settings Section */}
           <Box
