@@ -808,7 +808,8 @@ function EditorComponent() {
             <Button
               size="small"
               onClick={copyOutput}
-              startIcon={<FaCopy />}
+              startIcon={<FaCopy aria-hidden="true" />}
+              aria-label="Copy output"
               variant="outlined"
               sx={{ minWidth: "auto", padding: "4px 8px" }}
             >
@@ -817,7 +818,8 @@ function EditorComponent() {
             <Button
               size="small"
               onClick={clearOutput}
-              startIcon={<FaTrash />}
+              startIcon={<FaTrash aria-hidden="true" />}
+              aria-label="Clear output"
               variant="outlined"
               sx={{ minWidth: "auto", padding: "4px 8px", marginLeft: "0.5rem" }}
             >
@@ -825,7 +827,7 @@ function EditorComponent() {
             </Button>
           </div>
         </div>
-        <div className="output-content">
+        <div className="output-content" aria-live="polite" aria-atomic="true">
           {Array.isArray(output) && output.length > 0 ? (
             output.map((result, i) => (
               <div key={i} className="output-line">

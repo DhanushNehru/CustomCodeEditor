@@ -2,6 +2,7 @@ import { useRef, useState } from "react"
 
 export default function IconButton({ children, text, color, ...props }) {
   const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
   const ref = useRef(null)
 
   const buttonStyle = {
@@ -13,7 +14,8 @@ export default function IconButton({ children, text, color, ...props }) {
     backgroundColor: color || "black",
     cursor: "pointer",
     border: "none",
-    outline: "none"
+    outline: focused ? "2px solid currentColor" : "none",
+    outlineOffset: "2px",
   }
 
   const textDivStyle = {
@@ -29,8 +31,11 @@ export default function IconButton({ children, text, color, ...props }) {
 
   return (
     <button
+      aria-label={props["aria-label"] || text}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       style={buttonStyle}
       {...props}
     >
