@@ -13,7 +13,6 @@ export default function IconButton({ children, text, color, ...props }) {
     backgroundColor: color || "black",
     cursor: "pointer",
     border: "none",
-    outline: "none"
   }
 
   const textDivStyle = {
@@ -29,6 +28,7 @@ export default function IconButton({ children, text, color, ...props }) {
 
   return (
     <button
+      aria-label={props["aria-label"] || text}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={buttonStyle}
